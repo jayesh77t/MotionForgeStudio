@@ -29,6 +29,34 @@ body {
   height: 100%;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Lenis smooth scroll: let the library own the scroll position. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
 body {
   background-color: var(--color-base);
   background-image:
@@ -36,7 +64,6 @@ body {
     linear-gradient(hsla(0, 0%, 100%, 0.035) 1px, transparent 1px),
     linear-gradient(90deg, hsla(0, 0%, 100%, 0.035) 1px, transparent 1px);
   background-size: auto, 5.5vw 5.5vw, 5.5vw 5.5vw;
-  background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
   letter-spacing: -0.014em;

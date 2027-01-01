@@ -27,12 +27,13 @@ export function LivePreview({ templateId, animation, className, onReady, paused 
     let resizeRaf = 0;
     let renderer: any = null;
     let io: IntersectionObserver | null = null;
+    let startIO: IntersectionObserver | null = null;
     let ro: ResizeObserver | null = null;
     let onVisibility: (() => void) | null = null;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    (async () => {
+    const boot = async () => {
       try {
         const { AnimosCanvasRenderer } = await import("@/engine/renderer/canvas-renderer");
         if (cancelled) return;
@@ -136,10 +137,29 @@ export function LivePreview({ templateId, animation, className, onReady, paused 
         setError(message);
         onError?.(message);
       }
-    })();
+    };
+
+    // Start the preview only when it comes near the screen. Off-screen previews
+    // cost no memory and no draw time, so page load and scrolling stay smooth.
+    if (typeof IntersectionObserver !== "undefined") {
+      startIO = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            startIO?.disconnect();
+            startIO = null;
+            boot();
+          }
+        },
+        { rootMargin: "250px 0px" },
+      );
+      startIO.observe(canvas);
+    } else {
+      boot();
+    }
 
     return () => {
       cancelled = true;
+      startIO?.disconnect();
       cancelAnimationFrame(raf);
       cancelAnimationFrame(resizeRaf);
       io?.disconnect();

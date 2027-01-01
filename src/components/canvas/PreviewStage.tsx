@@ -205,7 +205,7 @@ export function PreviewStage() {
 
   return (
     <div ref={outerRef} className="flex h-full min-h-0 flex-col bg-base">
-      <div ref={areaRef} className="mf-dot-grid relative flex min-h-0 flex-1 items-center justify-center overflow-auto p-9" onPointerDown={() => selectLayer(null)}>
+      <div ref={areaRef} className="mf-dot-grid relative flex min-h-0 flex-1 items-center justify-center overflow-auto p-9" data-lenis-prevent onPointerDown={() => selectLayer(null)}>
         <div
           className="relative shrink-0 overflow-hidden rounded-2xl ring-1 ring-line"
           style={{ width: dispW, height: dispH, boxShadow: "0 12px 40px rgba(0,0,0,0.5), 0 4px 12px rgba(0,0,0,0.3)" }}

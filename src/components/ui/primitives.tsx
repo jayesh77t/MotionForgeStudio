@@ -200,7 +200,7 @@ export function Modal({
             <X className="h-4 w-4" />
           </IconButton>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4" data-lenis-prevent>{children}</div>
         {footer ? <div className="border-t border-white/[0.08] bg-white/[0.02] px-5 py-3">{footer}</div> : null}
       </div>
     </div>

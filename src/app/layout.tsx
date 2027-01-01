@@ -3,6 +3,7 @@ import { Geist, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { SiteLoader } from "@/components/site/SiteLoader";
+import { SmoothScroll } from "@/components/site/SmoothScroll";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className={`${inter.variable} ${jetbrains.variable} ${geist.variable}`}>
       <body className="min-h-screen bg-base font-sans text-ink antialiased">
         <SiteLoader />
+        <SmoothScroll />
         <Providers>{children}</Providers>
       </body>
     </html>

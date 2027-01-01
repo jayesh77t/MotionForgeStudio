@@ -286,7 +286,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
         aria-modal="true"
         aria-label="Export video"
         onClick={(e) => e.stopPropagation()}
-        className="mf-fade-up max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-panel p-5 shadow-2xl"
+        className="mf-fade-up max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-panel p-5 shadow-2xl" data-lenis-prevent
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-ink">Export video</h2>

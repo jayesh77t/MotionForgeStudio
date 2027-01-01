@@ -114,7 +114,7 @@ export function Inspector() {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto pb-6">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-6" data-lenis-prevent>
         {tab === "style" ? <StyleTab /> : null}
         {tab === "frame" ? <FrameTab /> : null}
         {tab === "media" ? <MediaTab /> : null}

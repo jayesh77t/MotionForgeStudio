@@ -26,6 +26,8 @@ import {
 import { TEMPLATE_CATEGORIES, TEMPLATES } from "@/engine/templates";
 import { LivePreview } from "@/components/templates/LivePreview";
 import { LogoMark } from "@/components/ui/Logo";
+import { isLoaderShowing } from "@/components/site/SiteLoader";
+import { getLenis } from "@/lib/smoothScroll";
 
 const HERO_TEMPLATE = "showcase-stream";
 
@@ -274,35 +276,110 @@ export default function LandingPage() {
   React.useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const els = Array.from(root.querySelectorAll<HTMLElement>(".dw-reveal"));
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const els = Array.from(root.querySelectorAll<HTMLElement>(".dw-reveal"));
     if (reduce) {
       els.forEach((el) => el.classList.add("is-in"));
       return;
     }
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) {
-            e.target.classList.add("is-in");
-            io.unobserve(e.target);
+
+    // GSAP ScrollTrigger on the app-wide Lenis smooth scroll.
+    let dead = false;
+    let ctx: { revert: () => void } | null = null;
+    void (async () => {
+      const [gsapMod, stMod] = await Promise.all([
+        import("gsap"),
+        import("gsap/ScrollTrigger"),
+        getLenis(),
+      ]);
+      if (dead) return;
+      const gsap = gsapMod.gsap ?? gsapMod.default;
+      const ScrollTrigger = stMod.ScrollTrigger ?? stMod.default;
+      gsap.registerPlugin(ScrollTrigger);
+
+      ctx = gsap.context(() => {
+        // Each block fades and rises in with a small stagger when it enters the viewport.
+        // Start high in the viewport and use Lenis' own scroll position so blocks never show late.
+        const show = (el: HTMLElement, order: number, instant: boolean) => {
+          gsap.to(el, {
+            opacity: 1,
+            y: 0,
+            duration: instant ? 0 : 0.5,
+            ease: "power2.out",
+            delay: instant ? 0 : order * 0.03,
+            overwrite: true,
+            onComplete: () => el.classList.add("is-in"),
+          });
+        };
+        els.forEach((el) => {
+          const order = Math.min(Number(el.style.getPropertyValue("--i") || 0) || 0, 6);
+          el.style.translate = "none";
+          gsap.set(el, { opacity: 0, y: 24 });
+          // Blocks already on screen when the page starts show right away.
+          if (el.getBoundingClientRect().top < window.innerHeight) {
+            show(el, 0, true);
+            return;
           }
+          ScrollTrigger.create({
+            trigger: el,
+            start: "top 105%",
+            once: true,
+            onEnter: () => show(el, order, false),
+          });
+        });
+
+        // Flower words drift at two speeds while the section moves through the viewport.
+        const flower = root.querySelector<HTMLElement>(".dw-flower");
+        if (flower) {
+          gsap.utils.toArray<HTMLElement>(flower.querySelectorAll(".dw-flower-word")).forEach((el, i) => {
+            const dir = i % 2 === 0 ? 1 : -1;
+            gsap.fromTo(
+              el,
+              { y: 28 * dir },
+              {
+                y: -28 * dir,
+                ease: "none",
+                scrollTrigger: { trigger: flower, start: "top bottom", end: "bottom top", scrub: 0.1 },
+              },
+            );
+          });
         }
-      },
-      { rootMargin: "0px 0px -8% 0px", threshold: 0.08 },
-    );
-    els.forEach((el) => io.observe(el));
-    // Start hero/nav/logo animations after the page loader clears.
+
+        // Large visuals move slower than the page: a light scrub parallax.
+        const visuals = root.querySelectorAll<HTMLElement>(
+          ".dw-work-card .dw-work-live, .dw-panel-screen .dw-card-img, .dw-globe-visual .dw-card-img, .dw-card-showcase .dw-card-img",
+        );
+        visuals.forEach((el) => {
+          gsap.fromTo(
+            el,
+            { yPercent: -5, scale: 1.08 },
+            {
+              yPercent: 5,
+              scale: 1.08,
+              ease: "none",
+              scrollTrigger: { trigger: el.parentElement ?? el, start: "top bottom", end: "bottom top", scrub: 0.1 },
+            },
+          );
+        });
+      }, root);
+      requestAnimationFrame(() => ScrollTrigger.refresh());
+      window.addEventListener("load", () => { if (!dead) ScrollTrigger.refresh(); }, { once: true });
+    })();
+
+    // Start hero/nav/logo animations. With no loader (repeat visit or tab switch) the hero shows right away.
+    const loaderOn = isLoaderShowing();
     let readyTimer = 0;
-    const markReady = () => {
-      readyTimer = window.setTimeout(() => root.classList.add("is-ready"), 850);
+    const markReady = () => root.classList.add("is-ready");
+    const scheduleReady = () => {
+      readyTimer = window.setTimeout(markReady, 40);
     };
-    if (document.readyState === "complete") markReady();
-    else window.addEventListener("load", markReady, { once: true });
-    const fallback = window.setTimeout(() => root.classList.add("is-ready"), 2400);
+    if (!loaderOn || document.readyState === "complete") scheduleReady();
+    else window.addEventListener("load", scheduleReady, { once: true });
+    const fallback = window.setTimeout(markReady, loaderOn ? 1500 : 350);
     return () => {
-      io.disconnect();
-      window.removeEventListener("load", markReady);
+      dead = true;
+      ctx?.revert();
+      window.removeEventListener("load", scheduleReady);
       clearTimeout(readyTimer);
       clearTimeout(fallback);
     };

@@ -128,7 +128,7 @@ export function Timeline() {
           No keyframes yet — click the ◇ next to a slider or colour to animate it.
         </div>
       ) : (
-        <div className="max-h-56 overflow-y-auto">
+        <div className="max-h-56 overflow-y-auto" data-lenis-prevent>
           {tracks.map((track) => (
             <TrackRow key={track.id} track={track} duration={duration} fps={fps} selected={selected} />
           ))}
