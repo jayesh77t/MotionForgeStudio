@@ -51,10 +51,15 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new ExportCancelledError();
 }
 
+/** H.264 plays in VLC, phones and WhatsApp, but only up to 4K. */
+const H264_MAX_LONG_EDGE = 4096;
+const H264_MAX_PIXELS = 4096 * 2304;
+
 async function pickCodec(format: ExportFormat, width: number, height: number): Promise<string | null> {
   try {
     const mb = await import("mediabunny");
-    const codecs: string[] = format === "mp4" ? ["avc", "av1"] : ["vp9", "vp8", "av1"];
+    // MP4 is H.264 only (AV1 in MP4 does not play in many players). WebM prefers VP9.
+    const codecs: string[] = format === "mp4" ? ["avc"] : ["vp9", "vp8"];
     const chosen = await mb.getFirstEncodableVideoCodec(codecs as Parameters<typeof mb.getFirstEncodableVideoCodec>[0], { width, height });
     return chosen ?? null;
   } catch {
@@ -78,6 +83,14 @@ export async function preflightExport(opts: {
   if (opts.width > 7680 || opts.height > 7680) {
     return { ok: false, encoder: null, codec: null, messages: ["Output dimensions above 7680 px are not supported in a browser."] };
   }
+  if (opts.format === "mp4" && (Math.max(opts.width, opts.height) > H264_MAX_LONG_EDGE || pixels > H264_MAX_PIXELS)) {
+    return {
+      ok: false,
+      encoder: null,
+      codec: null,
+      messages: ["MP4 uses H.264. H.264 stops at 4K for smooth playback in VLC, phones and WhatsApp. Pick 4K or lower for MP4, or pick WebM for 8K."],
+    };
+  }
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   if (pixels > 3840 * 2160) {
     messages.push("8K export is very memory heavy. Keep other tabs closed and prefer a short duration.");
@@ -89,13 +102,12 @@ export async function preflightExport(opts: {
   }
   if (hasWebCodecs()) {
     const codec = await pickCodec(opts.format, opts.width, opts.height);
-    if (codec) {
-      if (opts.format === "mp4" && codec !== "avc" && codec !== "av1") {
-        messages.push("H.264 is not available; AV1 will be used in the MP4 container.");
-      }
-      return { ok: true, encoder: "webcodecs", codec, messages };
-    }
-    messages.push(`No hardware or software ${opts.format.toUpperCase()} encoder is available through WebCodecs for ${opts.width}x${opts.height}.`);
+    if (codec) return { ok: true, encoder: "webcodecs", codec, messages };
+    messages.push(
+      opts.format === "mp4"
+        ? `This browser cannot encode H.264 MP4 at ${opts.width}x${opts.height}. Try 1080p or 4K, use WebM, or open the app in Chrome or Edge.`
+        : `No browser encoder is available for WebM at ${opts.width}x${opts.height}.`,
+    );
   } else {
     messages.push("WebCodecs is not available in this browser.");
   }
@@ -121,8 +133,9 @@ function fallbackMime(format: ExportFormat): string | null {
 }
 
 function bitrateFor(width: number, height: number, fps: number, quality: ExportQuality): number {
-  const bpp = quality === "high" ? 0.16 : quality === "medium" ? 0.1 : 0.06;
-  return Math.round(Math.min(120_000_000, Math.max(1_500_000, width * height * fps * bpp)));
+  const bpp = quality === "high" ? 0.12 : quality === "medium" ? 0.08 : 0.05;
+  const cap = quality === "high" ? 24_000_000 : quality === "medium" ? 12_000_000 : 6_000_000;
+  return Math.round(Math.min(cap, Math.max(800_000, width * height * fps * bpp)));
 }
 
 /** Prepare the offscreen render surface for an export. */
@@ -260,11 +273,13 @@ async function encodeWithWebCodecs(
   codec: string,
 ): Promise<ExportResult> {
   const mb = await import("mediabunny");
-  const { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_LOW } = mb;
-  const format = opts.format === "mp4" ? new Mp4OutputFormat() : new WebMOutputFormat();
+  const { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, Quality } = mb;
+  // Fast start puts the index at the front of the MP4, so players start at once.
+  const format = opts.format === "mp4" ? new Mp4OutputFormat({ fastStart: "in-memory" }) : new WebMOutputFormat();
   const target = new BufferTarget();
   const output = new Output({ format, target });
-  const quality = opts.quality === "high" ? QUALITY_HIGH : opts.quality === "medium" ? QUALITY_MEDIUM : QUALITY_LOW;
+  // Bitrate based quality gives a smooth file with a size that is easy to share.
+  const quality = new Quality({ bitrate: bitrateFor(opts.width, opts.height, opts.fps, opts.quality), bitrateMode: "variable" });
   const source = new CanvasSource(surface.composite, {
     codec: codec as import("mediabunny").VideoCodec,
     quality,

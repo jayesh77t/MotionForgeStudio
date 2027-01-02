@@ -308,6 +308,11 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
                 { value: "webm", label: "WebM · VP9" },
               ]}
             />
+            <p className="mt-1.5 text-[10px] leading-relaxed text-[#6e6e73]">
+              {preset.format === "mp4"
+                ? "MP4 H.264 plays in VLC, phones and WhatsApp. Use 1080p or 4K for sharing."
+                : "WebM is for the web and 8K files. WhatsApp and some players do not open WebM."}
+            </p>
           </div>
 
           <div>
